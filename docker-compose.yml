@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  migration-tool:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openproject-to-huly-migration
+    environment:
+      - NODE_ENV=production
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - migration-network
+    depends_on:
+      - openproject
+    restart: unless-stopped
+
+  openproject:
+    image: openproject/community:latest
+    container_name: openproject-migration
+    environment:
+      - OPENPROJECT_SECRET_KEY_BASE=your-secret-key-base
+      - OPENPROJECT_HOST__NAME=localhost:8080
+      - OPENPROJECT_HTTPS=false
+      - DATABASE_URL=postgres://openproject:openproject@postgres:5432/openproject
+    ports:
+      - "8080:80"
+    volumes:
+      - openproject_data:/var/openproject/assets
+      - openproject_logs:/var/openproject/logs
+    networks:
+      - migration-network
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:13
+    container_name: postgres-migration
+    environment:
+      - POSTGRES_DB=openproject
+      - POSTGRES_USER=openproject
+      - POSTGRES_PASSWORD=openproject
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - migration-network
+    restart: unless-stopped
+
+volumes:
+  openproject_data:
+  openproject_logs:
+  postgres_data:
+
+networks:
+  migration-network:
+    driver: bridge
